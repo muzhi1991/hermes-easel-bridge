@@ -1,0 +1,16 @@
+name: hermes-easel-bridge
+version: "0.1.0"
+description: "Continue Easel Web conversations from a private Weixin chat and receive SSE updates."
+provides_tools:
+  - easel_personas
+  - easel_conversations
+  - easel_send
+  - easel_history
+  - easel_turn
+  - easel_answer
+  - easel_topics
+  - easel_digest
+  - easel_recall
+provides_hooks:
+  - on_session_reset
+  - pre_llm_call
