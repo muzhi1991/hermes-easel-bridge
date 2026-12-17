@@ -16,7 +16,7 @@
 
 支持 macOS / Linux、Python 3.11+、带 Weixin 插件的 Hermes Gateway 及支持共享对话、任务账本和 SSE 回放的 Easel Web。验证基线为 Hermes Agent `bfc3c81caa2` 和 [Easel fork](https://github.com/muzhi1991/Easel/tree/dev) 的 `c499ae2`。使用 Hermes 进程内插件模式，依赖当前版本的 session_context 和插件管理器，升级后请先复测。插件没有公网监听端口。
 
-只面向**一个受信的个人微信私聊**。在对应 profile 启用 Weixin、限制私聊白名单、设置该私聊为 Home Channel，并先从微信发送一条消息建立会话。插件读取 Easel 的回环 HTTP 接口，操作底层执行器的权限由 Easel 决定。这里没有发布工具，写作提示要求只生成草稿。强制阻止发布需要在执行端限制工具和账号权限。
+只面向**一个受信的个人微信私聊**。在对应 profile 启用 Weixin、限制私聊白名单、设置该私聊为 Home Channel，并先从微信发送一条消息建立会话。插件读取 Easel 的回环 HTTP 接口，操作底层执行器的权限由 Easel 决定。用户可以明确要求 Easel 上传草稿或发布。能否执行取决于 Easel 的发布模式、账号和授权。需要在网页确认的授权仍由用户在 Easel Web 完成。
 
 ## 安装原生插件
 
@@ -65,6 +65,8 @@ platform_toolsets:
 | 新建或继续原对话 | easel_send |
 | 指定轮次状态和回复、回答有效选项 | easel_turn、easel_answer |
 | 热点和推荐快照 | easel_topics、easel_digest、easel_recall |
+
+工具用法写在工具定义中。插件不修改 Kiwi 的系统提示词，也不向普通对话追加固定提示。easel_send 原样转交工具收到的 text，仅指定 topic_ref 时附加对应的外部选题资料。后台事件只能触发读取和通知，提交或答题需要用户直接发来消息。
 
 首次发送创建真实共享会话。用户明确选择通用画像时，工具传 `persona="通用模式"`，桥接与 Web 一样在创建请求中省略画像字段。遗漏画像或拼错名称时不会自动切换账号。续聊带最新 revision，避免覆盖网页修改。根据原消息及目标标识去重，提交超时后只核对原 turn ID。若创建会话时连接中断，可能留下空对话或 creating 记录，需要核对网页后再决定是否重新发起。不会自动换 ID 重写。
 

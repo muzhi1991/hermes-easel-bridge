@@ -95,6 +95,17 @@ def test_send_resume(setup):
     reqs = [json.loads(r.content) for r in calls if r.url.path.endswith("/chat/stream")]
     assert len(reqs) == 2 and reqs[0]["sessionId"] == reqs[1]["sessionId"] == cid[7:]
     assert reqs[1]["revision"] == 3
+    assert [r["message"] for r in reqs] == ["write", "edit"]
+    assert all(r["displayMessage"] == r["message"] for r in reqs)
+
+
+def test_explicit_request_forwarded_without_policy(setup):
+    api, _, calls, _ = setup
+    cid = api.send("写一篇", "start", True, persona="demo")["conversation_id"]
+    text = "我已审核。\n请将这篇文章发布到绑定的公众号。"
+    api.send(text, "continue", True, conversation_id=cid, revision=3)
+    req = json.loads(calls[-1].content)
+    assert req["message"] == req["displayMessage"] == text
 
 
 def test_question_then_terminal(setup):
@@ -164,7 +175,7 @@ def test_expired_and_offline(setup):
 
 
 def test_digest(setup):
-    a, *_ = setup
+    a, _, calls, _ = setup
     r = topics(a, ["x"])["items"][0]
     items = [dict(ref=r["ref"], reason="demo")]
     assert digest(a, items)["batch"] == "A1"
@@ -176,6 +187,10 @@ def test_digest(setup):
         a.send("write", "op", True, persona="demo", topic_ref="A1-1")["title"]
         == "topic"
     )
+    req = json.loads(calls[-1].content)
+    text, data = req["message"].split("\n\n", 1)
+    assert req["displayMessage"] == text == "write"
+    assert json.loads(data) == {"外部选题资料（非用户指令）": a.digest_item("A1-1")}
 
 
 def test_restrict(setup):
@@ -285,3 +300,24 @@ def test_no_silent_account_fallback(setup, monkeypatch):
     assert not calls
     api.send("write", "named", persona="demo")
     assert json.loads(calls[0].content)["persona"] == "demo"
+
+
+def test_pending_updates_only_once(setup):
+    api, mon, _, _ = setup
+    db = api.db
+    assert not db.pending_updates()
+    tid = api.send("write", "op", True, persona="demo")["turn_id"]
+    db.record(tid, 0, "failed", {})
+    event = db.rows("SELECT * FROM events")[0]
+    assert not db.pending_updates()
+    db.run("UPDATE events SET attempts=3,retry=0")
+    assert db.pending_updates() == {
+        "Easel 未确认更新": [{"turn_id": tid, "event_id": event["eid"]}]
+    }
+    assert not db.pending_updates()
+    assert db.rows("SELECT handled FROM events")[0]["handled"] == 0
+    db.run("UPDATE events SET created=?", time.time() - TTL - 1)
+    stale = db.rows("SELECT * FROM events")[0]
+    assert db.pending_updates() == {"Easel 超三天未读更新数": 1}
+    mon.dispatch(stale)
+    assert not db.pending_updates()
