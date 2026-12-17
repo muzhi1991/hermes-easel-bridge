@@ -244,3 +244,44 @@ def test_owner_mismatch(setup):
     api.get = lambda path: {"session_id": "wrong", "turn_id": tid, "state": "succeeded"}
     with pytest.raises(ValueError, match="ownership"):
         api.turn(tid)
+
+
+@pytest.mark.parametrize("choice", ["通用画像", "通用模式", "通用"])
+def test_general_mode_matches_web(setup, choice):
+    api, _, calls, _ = setup
+    assert api.personas() == ["通用模式", "demo"]
+    first = api.send("write", "new", persona=choice)
+    cid = first["conversation_id"]
+    created = next(r for r in calls if r.url.path == "/api/conversations")
+    assert "persona" not in json.loads(created.content)
+    history = api.history(cid)
+    assert history["persona"] == "通用模式"
+    with pytest.raises(ValueError):
+        api.send("switch", "switch", conversation_id=cid, revision=3, persona="demo")
+    api.send("edit", "edit", conversation_id=cid, revision=history["revision"])
+    messages = [
+        json.loads(r.content) for r in calls if r.url.path.endswith("/chat/stream")
+    ]
+    assert len(messages) == 2
+    assert all(m["conversationId"] == cid and "persona" not in m for m in messages)
+
+
+def test_explicit_general_mode_without_named_personas(setup, monkeypatch):
+    api, _, calls, _ = setup
+    monkeypatch.setattr(api, "_named_personas", lambda: [])
+    assert api.personas() == ["通用模式"]
+    for choice in (None, "", "missing"):
+        with pytest.raises(ValueError):
+            api.send("write", "new", persona=choice)
+    assert not calls
+    assert api.send("write", "new", persona="通用模式")["status"] == "accepted"
+
+
+def test_no_silent_account_fallback(setup, monkeypatch):
+    api, _, calls, _ = setup
+    monkeypatch.setattr(api, "_named_personas", lambda: ["通用画像", "demo"])
+    with pytest.raises(ValueError, match="Ambiguous"):
+        api.send("write", "new", persona="通用画像")
+    assert not calls
+    api.send("write", "named", persona="demo")
+    assert json.loads(calls[0].content)["persona"] == "demo"

@@ -21,7 +21,7 @@ def schema(desc, **props):
 
 
 TOOLS = {
-    "personas": schema("列出 Easel Web 可用画像。不自行猜测画像或改用通用账号。"),
+    "personas": schema("列出 Easel 通用模式及命名画像。用户说“通用画像”或“通用”即选择通用模式。"),
     "conversations": schema(
         "近期由本桥接提交的 Easel 会话和轮次。多篇并行时先明确用户所指。"
     ),
@@ -32,7 +32,7 @@ TOOLS = {
         _epoch=N,
     ),
     "send": schema(
-        "用户明确要求才提交。新建 Easel 对话传 persona，续写传 conversation_id 和最新 revision。可传 topic_ref 如 A7-2。返回受理状态，完成后异步通知，不重复提交、不发布。",
+        "用户明确要求才提交。新建时用户指定通用画像则传 persona=‘通用模式’，其他画像传准确名称。续写只传 conversation_id、最新 revision 和正文，沿用原画像。可传 topic_ref 如 A7-2。返回受理状态，完成后异步通知，不重复提交、不发布。",
         text=S,
         _persona=S,
         _conversation_id=S,

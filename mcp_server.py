@@ -41,7 +41,7 @@ async def listing():
                 },
                 "required": schema["required"] + ["request_id"],
             }
-            desc = "新建或续聊。每次用户操作提供唯一 request_id，重试复用。通过 turn 查询结果。"
+            desc = "新建时 persona 传通用模式或命名画像名。续聊传 conversation_id 和 revision，不传 persona。每次用户操作提供唯一 request_id，重试复用。通过 turn 查询结果。"
         result.append(Tool(name=name, description=desc, inputSchema=schema))
     return result
 

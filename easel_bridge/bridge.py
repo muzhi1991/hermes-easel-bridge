@@ -15,6 +15,8 @@ import httpx
 
 TERMINAL = {"succeeded", "failed", "cancelled", "interrupted", "unknown"}
 TTL = 72 * 3600
+GENERAL = "通用模式"
+GENERAL_ALIASES = (GENERAL, "通用画像", "通用")
 
 
 def uid():
@@ -130,8 +132,23 @@ class Easel:
                     )
                     event = {}
 
-    def personas(self):
+    def _named_personas(self):
         return [p["name"] for p in self.get("personas")]
+
+    def personas(self):
+        return [GENERAL, *self._named_personas()]
+
+    def _resolve_persona(self, persona):
+        names = self._named_personas()
+        if persona in GENERAL_ALIASES:
+            check(
+                persona not in names,
+                "Ambiguous persona name. Choose another general-mode alias.",
+            )
+            # Web omits persona when the user explicitly chooses general mode.
+            return None
+        check(persona and persona in names, "Select a valid Easel persona or 通用模式")
+        return persona
 
     def owned(self, cid):
         rows = self.db.rows(
@@ -162,6 +179,7 @@ class Easel:
                 "messageStart",
             )
         }
+        data["persona"] = c.get("persona") or GENERAL
         data["messages"] = [
             {"role": m["role"], "content": m.get("content", "")[:4000]}
             for m in c["messages"]
@@ -200,9 +218,7 @@ class Easel:
             cid = conversation_id
             sid = self.owned(cid)
         else:
-            check(
-                persona and persona in self.personas(), "Select a valid Easel persona"
-            )
+            persona = self._resolve_persona(persona)
             sid = uid()
             cid = "shared_" + sid
         message = "只处理本轮创作与问答，不发布、不上传草稿、不更改账号。\n" + text
@@ -235,7 +251,7 @@ class Easel:
                     id=cid,
                     created=int(time.time() * 1000),
                     title=label,
-                    persona=persona,
+                    **({"persona": persona} if persona is not None else {}),
                 )
                 check(
                     c["id"] == cid

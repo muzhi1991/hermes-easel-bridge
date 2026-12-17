@@ -1,5 +1,5 @@
 name: hermes-easel-bridge
-version: "0.1.0"
+version: "0.1.1"
 description: "Continue Easel Web conversations from a private Weixin chat and receive SSE updates."
 provides_tools:
   - easel_personas
